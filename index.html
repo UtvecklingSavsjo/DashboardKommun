@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="sv">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dashboard Jönköpings län - livejämförelser</title>
+<title>Dashboard Jönköpings län – nyckeltal och jämförelser</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -1268,6 +1268,10 @@
         }
     }
 
+    .table-scroll { max-width: 100%; overflow-x: auto; margin: 8px 0; }
+    .table-scroll table { min-width: 480px; }
+    .comparison, .simulator-summary, .metric-map-layout > *, .commute-layout > * { min-width: 0; }
+    @media print { .table-scroll { overflow: visible; } }
 </style>
 </head>
 <body>
@@ -1278,7 +1282,7 @@
             <strong>Källor:</strong>
             Kolada · SCB · Nationella emissionsdatabasen · Migrationsverket · Arbetsförmedlingen · Trafikanalys · Havs- och vattenmyndigheten · Trafikverket · Jordbruksverket · Ekomatcentrum · Upphandlingsmyndigheten · Svenskt Näringsliv
         </div>
-        <p>Livehämtade nyckeltal för länets kommuner med jämförelser mot Höglandet, Jönköpings län och riket.</p>
+        <p>Nyckeltal från API och daterade utdrag för länets kommuner med jämförelser mot Höglandet, Jönköpings län och riket.</p>
         <p class="period-note"><strong>Perioder:</strong> Ett ensamt årtal anger statistikåret. Helårsutfall avser januari–december; bestånds- och punktmått följer källans referensdag. Månadsdata visas med månad och år.</p>
         <div class="selected-municipality">Vald huvudkommun: <span id="current-name">Sävsjö</span></div>
             <div class="header-sweden-map-card" aria-label="Placering i Sverige">
@@ -1680,7 +1684,12 @@ const countyMunicipalityIds = municipalities.map(item => item.id);
 const countyId = "0006";
 const countryId = "0000";
 
-const NATIONAL_POPULATION_JULY_2026 = 10613531;
+// Static extracts are deliberately dated; no claim of automatic refresh.
+const AF_SNAPSHOT_NOTE = "Fast utdrag från Arbetsförmedlingen, till augusti 2026. Uppdateras manuellt.";
+let viewRevision = 0;
+let mapRequestRevision = 0;
+let bathRequestRevision = 0;
+const CACHE_MAX_AGE = 15 * 60 * 1000;
 const PROCUREMENT_SOURCE = {
     title: "Upphandlingsmyndigheten, öppna data: Annonserade upphandlingar i Sverige",
     period: "2021-2025; anbuds-/kontraktsdata 2021-2024",
@@ -1732,7 +1741,7 @@ const colors = {
 const sections = {
     overview: {
         title: "Översikt",
-        note: "Ett första lager med breda kommunmått. Arbetslöshet hämtas månadsvis från Arbetsförmedlingen, övriga kort hämtas från respektive källas senaste årsdata.",
+        note: "Ett första lager med breda kommunmått. Arbetslöshet visas som ett fast månadsutdrag från Arbetsförmedlingen till augusti 2026, övriga kort hämtas från respektive källas senaste årsdata.",
         metrics: [
             metric("N01951", "Invånare totalt", "Befolkning", "number", "sum"),
             metric("N02012", "Befolkningsförändring", "Befolkning", "number", "sum"),
@@ -1803,7 +1812,7 @@ const sections = {
     },
     work: {
         title: "Arbete och livsvillkor",
-        note: "Arbetsmarknad, inkomster, ohälsa och företagande. Arbetslöshet hämtas månadsvis från Arbetsförmedlingen, övriga mått hämtas från respektive källas senaste årsdata.",
+        note: "Arbetsmarknad, inkomster, ohälsa och företagande. Arbetslöshet visas som ett fast månadsutdrag från Arbetsförmedlingen till augusti 2026, övriga mått hämtas från respektive källas senaste årsdata.",
         metrics: [
             afMonthlyMetric("AF_UNEMP_TOTAL", "Arbetslöshet 16-66 år", "Arbete", "total"),
             afMonthlyMetric("AF_UNEMP_YOUNG", "Arbetslöshet 18-24 år", "Arbete", "young"),
@@ -1923,7 +1932,7 @@ const sections = {
     },
     democracy: {
         title: "Val och demokrati",
-        note: "Valdeltagande, representation och medborgarnas upplevelse av inflytande/förtroende. Partifördelning från Valmyndigheten kan läggas till separat om vi vill bygga en särskild partitabell.",
+        note: "Valdeltagande, representation och medborgarnas upplevelse av inflytande/förtroende. Årtalen är Koladas referensår; valmått kan avse det senaste valet snarare än ett val under referensåret. Partifördelning från Valmyndigheten kan läggas till separat om vi vill bygga en särskild partitabell.",
         metrics: [
             metric("N05400", "Valdeltagande i minst ett val", "Valdeltagande", "percent", "avg"),
             metric("N05401", "Valdeltagande kommunval", "Valdeltagande", "percent", "avg"),
@@ -1984,11 +1993,13 @@ const sections = {
 };
 
 function metric(id, title, group, format, aggregate = "avg", higherIsGood = true, suffix = "") {
-    return { id, title, group, format, aggregate, higherIsGood, suffix };
+    return { id, title, group, format, aggregate, higherIsGood, suffix,
+        scale: id === "N45703" ? 1000 : 1,
+        decimals: ["N00997", "N00956"].includes(id) ? 3 : undefined };
 }
 
 function afMonthlyMetric(id, title, group, key) {
-    return { id, title, group, format: "percent", aggregate: "avg", higherIsGood: false, suffix: "", afMonthlyKey: key };
+    return { id, title, group, format: "percent", aggregate: "avg", higherIsGood: false, suffix: "", afMonthlyKey: key, sourceLabel: AF_SNAPSHOT_NOTE };
 }
 
 const afMonthNames = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
@@ -2083,7 +2094,21 @@ function setupHeaderMaps() {
     updateHeaderMaps();
 }
 
+function wrapTables() {
+    document.querySelectorAll("#main table").forEach(table => {
+        if (table.parentElement.classList.contains("table-scroll")) return;
+        const wrapper = document.createElement("div");
+        wrapper.className = "table-scroll";
+        wrapper.tabIndex = 0;
+        wrapper.setAttribute("role", "region");
+        wrapper.setAttribute("aria-label", "Tabell, rulla i sidled vid behov");
+        table.before(wrapper);
+        wrapper.appendChild(table);
+    });
+}
+
 function setup() {
+    new MutationObserver(wrapTables).observe(document.getElementById("main"), { childList: true, subtree: true });
     const select = document.getElementById("municipality-select");
     select.innerHTML = municipalities
         .map(item => `<option value="${item.id}">${item.name}</option>`)
@@ -2119,6 +2144,10 @@ function renderProcurementTab() {
     const countyLatest = procurementAggregate(countyMunicipalityIds, latestYear);
     const highlandLatest = procurementAggregate(highlandIds, latestYear);
     const selectedBusinessRank = procurementBusinessRank(selected.id);
+    const contractRow = procurementLatestRow(selected.id,"kontrakteratVarde");
+    const bidsRow = procurementLatestRow(selected.id,"anbudsomraden");
+    const averageRow = procurementLatestRow(selected.id,"snittAnbud");
+    const appealRow = procurementLatestRow(selected.id,"overprovadeAndel");
     const latestRows = countyMunicipalityIds
         .map(id => procurementRow(id, latestYear))
         .filter(Boolean)
@@ -2132,12 +2161,12 @@ function renderProcurementTab() {
         <section class="tab-panel active" id="procurement">
             <div class="info">Annonserade upphandlingar och anbud för kommunerna i länet. ${PROCUREMENT_SOURCE.note}</div>
             <div class="kpi-grid">
-                ${procurementCard("Upphandlingar", formatInteger(selectedLatest?.upphandlingar), procurementDelta(selectedLatest?.upphandlingar, previous?.upphandlingar, "från föregående år"))}
-                ${procurementCard("Kontrakterat värde", procurementMoney(selectedLatest?.kontrakteratVarde), `${formatInteger(selectedLatest?.upphandlingarMedVarde)} upphandlingar med värde ${latestYear}`)}
-                ${procurementCard("Företagsklimat upphandling", procurementRankingValue(selectedBusinessRank), procurementRankingDelta(selectedBusinessRank))}
-                ${procurementCard("Anbudsområden", formatInteger(selectedLatest?.anbudsomraden), `${formatInteger(selectedLatest?.anbud)} anbud totalt ${latestYear}`)}
-                ${procurementCard("Snitt anbud", procurementNumber(selectedLatest?.snittAnbud), "per anbudsområde med anbud")}
-                ${procurementCard("Överprövade", procurementPercent(selectedLatest?.overprovadeAndel), "andel av anbudsområden")}
+                ${procurementCard("Upphandlingar", formatInteger(selectedLatest?.upphandlingar), procurementDelta(selectedLatest?.upphandlingar, previous?.upphandlingar, "från föregående år"), selectedLatest?.year)}
+                ${procurementCard("Kontrakterat värde", procurementMoney(contractRow?.kontrakteratVarde), `${formatInteger(contractRow?.upphandlingarMedVarde)} upphandlingar med uppgivet värde`, contractRow?.year)}
+                ${procurementCard("Företagsklimat upphandling", procurementRankingValue(selectedBusinessRank), procurementRankingDelta(selectedBusinessRank), 2026)}
+                ${procurementCard("Anbudsområden", formatInteger(bidsRow?.anbudsomraden), `${formatInteger(bidsRow?.anbud)} anbud totalt`, bidsRow?.year)}
+                ${procurementCard("Snitt anbud", procurementNumber(averageRow?.snittAnbud), "per anbudsområde med anbud", averageRow?.year)}
+                ${procurementCard("Överprövade", procurementPercent(appealRow?.overprovadeAndel), "andel av anbudsområden", appealRow?.year)}
             </div>
             <article class="comparison">
                 <h2 class="comparison-title">Offentliga affärer ${latestYear}</h2>
@@ -2189,10 +2218,14 @@ function renderProcurementTab() {
                     <tbody>${selectedTrend.map(row => procurementYearRow(row)).join("")}</tbody>
                 </table>
             </article>
-            <div class="source">Uppgifter: ${escapeHtml(PROCUREMENT_SOURCE.title)} samt Svenskt Näringsliv/Lokalt företagsklimat: Kommunens upphandling 2026. Bearbetning i dashboarden. Upphandlingsmyndigheten period: ${PROCUREMENT_SOURCE.period}. Hämtad och inbakad 2026-09-23.</div>
+            <div class="source">Uppgifter: ${escapeHtml(PROCUREMENT_SOURCE.title)} samt Svenskt Näringsliv/Lokalt företagsklimat: Kommunens upphandling 2026. Områdesandelarna är ungefärliga och beräknas från avrundade kommunandelar. Tomma celler är saknade uppgifter, inte noll. Senaste tillgängliga år väljs per kort. Upphandlingsmyndigheten period: ${PROCUREMENT_SOURCE.period}. Hämtad och inbakad 2026-09-23.</div>
         </section>`;
     drawProcurementBarChart(document.getElementById("procurement-chart"), latestRows, selected.id, "upphandlingar");
     drawProcurementTrendChart(document.getElementById("procurement-trend-chart"), selectedTrend);
+}
+
+function procurementLatestRow(id, key) {
+    return PROCUREMENT_DATA.filter(row=>row.id===id && Number.isFinite(row[key])).sort((a,b)=>b.year-a.year)[0] || null;
 }
 
 function procurementRow(id, year) {
@@ -2203,38 +2236,40 @@ function procurementAggregate(ids, year) {
     const rows = ids.map(id => procurementRow(id, year)).filter(Boolean);
     const finiteSum = key => {
         const values = rows.map(row => row[key]).filter(Number.isFinite);
-        return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+        return values.length === ids.length ? values.reduce((sum, value) => sum + value, 0) : null;
     };
     const anbudsomraden = finiteSum("anbudsomraden");
     const anbud = finiteSum("anbud");
     return {
         id: "",
         year,
-        upphandlingar: rows.reduce((sum, row) => sum + (Number.isFinite(row.upphandlingar) ? row.upphandlingar : 0), 0),
+        upphandlingar: finiteSum("upphandlingar"),
         anbudsomraden,
         anbud,
         snittAnbud: Number.isFinite(anbudsomraden) && anbudsomraden > 0 && Number.isFinite(anbud) ? anbud / anbudsomraden : null,
         kontrakteratVarde: finiteSum("kontrakteratVarde"),
         upphandlingarMedVarde: finiteSum("upphandlingarMedVarde"),
-        miljoAndel: procurementWeightedPercent(rows, "miljoAndel"),
-        socialAndel: procurementWeightedPercent(rows, "socialAndel"),
-        overprovadeAndel: procurementWeightedPercent(rows, "overprovadeAndel")
+        miljoAndel: rows.length === ids.length ? procurementWeightedPercent(rows, "miljoAndel") : null,
+        socialAndel: rows.length === ids.length ? procurementWeightedPercent(rows, "socialAndel") : null,
+        overprovadeAndel: rows.length === ids.length ? procurementWeightedPercent(rows, "overprovadeAndel") : null
     };
 }
 
 function procurementWeightedPercent(rows, key) {
-    const denominator = rows.reduce((sum, row) => sum + row.anbudsomraden, 0);
+    const weight = row => row.year >= 2025 && key !== "overprovadeAndel" ? row.upphandlingar : row.anbudsomraden;
+    if (!rows.length || rows.some(row => !Number.isFinite(row[key]) || !Number.isFinite(weight(row)))) return null;
+    const denominator = rows.reduce((sum, row) => sum + weight(row), 0);
     if (!denominator) return null;
-    return rows.reduce((sum, row) => sum + (row[key] || 0) * row.anbudsomraden, 0) / denominator;
+    return rows.reduce((sum, row) => sum + row[key] * weight(row), 0) / denominator;
 }
 
-function procurementCard(label, value, meta) {
+function procurementCard(label, value, meta, year = null) {
     return `
         <article class="card">
             <div class="label">${label}</div>
             <div class="value">${value || "-"}</div>
             <div class="meta delta">${meta || ""}</div>
-            <div class="mini-row"><span>Senaste år</span><strong>2024</strong></div>
+            <div class="mini-row"><span>Mätår</span><strong>${year || "Se period ovan"}</strong></div>
         </article>`;
 }
 
@@ -2394,6 +2429,7 @@ function drawSimpleBars(canvas, rows) {
 }
 
 async function renderActiveTab(tabId = activeTabId()) {
+    const revision = ++viewRevision;
     if (tabId === "vehicles") {
         await renderVehiclesTab();
         return;
@@ -2475,6 +2511,7 @@ async function renderActiveTab(tabId = activeTabId()) {
 
     try {
         const rows = await Promise.all(section.metrics.map(loadMetricBundle));
+        if (revision !== viewRevision) return;
         rows.forEach(bundle => renderCard(tabId, bundle));
         if (tabId === "population") renderDependencyRatio(tabId, rows);
         if (tabId === "population") renderPopulationShares(tabId, rows.find(bundle => bundle.metric.id === "N01951"));
@@ -2482,7 +2519,7 @@ async function renderActiveTab(tabId = activeTabId()) {
         await renderComparison(tabId, section.metrics[0]);
         loadedTabs.add(tabId);
         if (activeTabId() === tabId) {
-            setStatus(`Senast laddad: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
+            setBundleStatus(rows);
         }
     } catch (error) {
         console.error(error);
@@ -2500,12 +2537,13 @@ const simulatorMetrics = {
     resultPerCapita: metric("N03007", "Årets resultat", "Ekonomi", "currency", "avg", true, "/inv"),
     debtPerCapita: metric("N03040", "Skulder totalt", "Ekonomi", "currency", "avg", false, "/inv"),
     longDebtPerCapita: metric("N03046", "Långfristiga skulder", "Ekonomi", "currency", "avg", false, "/inv"),
-    taxRate: metric("N00900", "Skattesats totalt", "Ekonomi", "percent", "avg", false),
+    taxRate: metric("N00901", "Skattesats till kommun", "Ekonomi", "percent", "avg", false),
     taxBasePerCapita: metric("N00903", "Skattekraft", "Ekonomi", "currency", "avg", true, "/inv"),
     netInvestmentPerCapita: metric("N03132", "Nettoinvesteringar", "Ekonomi", "currency", "avg", true, "/inv")
 };
 
 async function renderBudgetSimulatorTab() {
+    const revision = viewRevision;
     const main = document.getElementById("main");
     setStatus("Laddar budgetsimulator...");
     main.innerHTML = `
@@ -2516,12 +2554,15 @@ async function renderBudgetSimulatorTab() {
 
     try {
         const base = await loadBudgetSimulatorBase();
+        if (revision !== viewRevision) return;
         renderBudgetSimulatorShell(base);
         updateBudgetSimulator(base);
         setStatus(`Budgetsimulator laddad: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
     } catch (error) {
+        if (revision !== viewRevision) return;
         console.error(error);
-        document.getElementById("simulator-loading").innerHTML = `<div class="error">Kunde inte ladda basvärden för budgetsimulatorn.</div>`;
+        const loading = document.getElementById("simulator-loading");
+        if (loading) loading.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
         setStatus("Kunde inte ladda budgetsimulator");
     }
 }
@@ -2532,6 +2573,9 @@ async function loadBudgetSimulatorBase() {
         return [key, bundle.byId[selectedMunicipality]?.latest || null];
     }));
     const values = Object.fromEntries(entries);
+    const missing = Object.entries(simulatorMetrics).filter(([key]) => !Number.isFinite(values[key]?.value));
+    if (missing.length) throw new Error(`Basvärden saknas: ${missing.map(([, def]) => def.title).join(", ")}. Beräkningen kan inte genomföras.`);
+    const periods = [...new Set(Object.values(values).map(point => point.period))].sort();
     const population = values.population?.value || 0;
     const resultPerCapita = values.resultPerCapita?.value || 0;
     const taxRate = values.taxRate?.value || 0;
@@ -2542,7 +2586,8 @@ async function loadBudgetSimulatorBase() {
 
     return {
         municipality: currentMunicipality().name,
-        period: values.population?.period || values.resultPerCapita?.period || "-",
+        period: periods.join(", "),
+        periodNote: Object.entries(values).map(([key, point]) => `${simulatorMetrics[key].title}: ${point.period}`).join("; "),
         population,
         age0to19: values.age0to19?.value || 0,
         workingAge: values.workingAge?.value || 0,
@@ -2561,7 +2606,7 @@ async function loadBudgetSimulatorBase() {
 
 function renderBudgetSimulatorShell(base) {
     document.getElementById("budgetsimulator").innerHTML = `
-        <div class="info">Bas: ${escapeHtml(base.municipality)}, mätår ${escapeHtml(base.period)}. Kommunens organisationsvärden visas både per invånare och som uppskattad total.</div>
+        <div class="info">Bas: ${escapeHtml(base.municipality)}. ${escapeHtml(base.periodNote)}. Modellen kombinerar dessa perioder. Antaganden: 78 % av invånarna 20–64 år arbetar; 95 000 kr per tillkommande invånare 0–19 år; 230 000 kr per invånare 80+; 70 % antagen låneandel för ökade investeringar. Schablonerna saknar fastställt prisår och behöver sakgranskas.</div>
         <div class="simulator-layout">
             <article class="comparison">
                 <h2 class="comparison-title">Antaganden</h2>
@@ -2900,6 +2945,7 @@ function formatDecimal(value) {
 }
 
 async function renderVehiclesTab() {
+    const revision = viewRevision;
     const main = document.getElementById("main");
     setStatus("Laddar fordon...");
     main.innerHTML = `
@@ -2975,6 +3021,10 @@ async function renderVehiclesTab() {
     try {
         const populationMetric = metric("N01951", "Invånare totalt", "Befolkning", "number", "sum");
         const traffic = await loadVehicleTrafficData();
+        if (revision !== viewRevision) return;
+        main.querySelector(".info").textContent += traffic.fallback
+            ? ` Reservdata från ${traffic.updated}, statistikår ${traffic.latestYear}. SCB kunde inte hämtas.`
+            : ` SCB hämtad ${traffic.updated}, statistikår ${traffic.latestYear}.`;
         renderVehicleGeoCards(traffic, null);
         renderVehicleComparison(traffic, "total");
         const select = document.getElementById("vehicle-type-select");
@@ -2982,14 +3032,17 @@ async function renderVehiclesTab() {
         setStatus(`Fordon laddat: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
 
         try {
-            const populationBundle = await withTimeout(loadMetricBundle(populationMetric), 10000, "Befolkning");
+            const populationBundle = await withTimeout(loadMetricBundle(populationMetric), 16000, "Befolkning");
+            if (revision !== viewRevision) return;
             renderVehicleGeoCards(traffic, populationBundle);
         } catch (error) {
+        if (revision !== viewRevision) return;
             console.warn("Kunde inte ladda befolkning för fordon per 1 000 invånare", error);
         }
 
         const koladaMetrics = [...vehicleGeoKoladaMetrics, ...vehicleOrganizationMetrics];
-        const koladaResults = await Promise.allSettled(koladaMetrics.map(item => withTimeout(loadMetricBundle(item), 10000, item.id)));
+        const koladaResults = await Promise.allSettled(koladaMetrics.map(item => loadMetricBundle(item)));
+        if (revision !== viewRevision) return;
         koladaResults.forEach((result, index) => {
             const item = koladaMetrics[index];
             if (result.status === "fulfilled") {
@@ -2998,7 +3051,11 @@ async function renderVehiclesTab() {
                 renderUnavailableCard("vehicles", item, "Kolada kunde inte laddas.");
             }
         });
+        const bundles=koladaResults.filter(row=>row.status==="fulfilled").map(row=>row.value);
+        setBundleStatus(bundles);
+        if (traffic.fallback) setStatus(`Reservdata SCB ${traffic.latestYear}; kontrollera källan. ${document.getElementById("load-status").textContent}`);
     } catch (error) {
+        if (revision !== viewRevision) return;
         console.error(error);
         main.querySelector("#vehicle-table").innerHTML = `<tr><td colspan="4" class="error">Kunde inte ladda fordonsdata från SCB/Trafikanalys.</td></tr>`;
         main.querySelectorAll("#vehicle-geo-cards .value, #vehicle-org-cards .value").forEach(item => item.textContent = "Ingen data");
@@ -3037,51 +3094,48 @@ function withTimeout(promise, milliseconds, label) {
 }
 
 async function loadVehicleTrafficData() {
-    if (vehicleTrafficCache) return vehicleTrafficCache;
-    if (embeddedVehicleTrafficData) {
-        vehicleTrafficCache = embeddedVehicleTrafficData;
+    if (vehicleTrafficCache && Date.now() - vehicleTrafficCache.cachedAt < CACHE_MAX_AGE) return vehicleTrafficCache;
+    try {
+        const url = `${SCB_VEHICLE_API_BASE}/FordonTrafik`;
+        const metadata = await fetchJson(url);
+        const variable = code => metadata.variables?.find(item=>item.code===code);
+        const years = variable("Tid")?.values?.filter(year=>Number(year)<=new Date().getFullYear()).sort((a,b)=>Number(a)-Number(b)).slice(-2);
+        if (years?.length !== 2 || !variable("Fordonsslag")) throw new Error("SCB:s tabellstruktur har ändrats");
+        const wantedTypes = vehicleTrafficTypes.filter(item=>item.id!=="total").map(item=>item.id);
+        const types = wantedTypes.filter(id=>variable("Fordonsslag").values.includes(id));
+        if (!types.length) throw new Error("SCB saknar förväntade fordonsslag");
+        const codes = [...countyMunicipalityIds,"06","00"].filter(id=>variable("Region")?.values.includes(id));
+        const query = [
+            {code:"Region",selection:{filter:"item",values:codes}},
+            {code:"Fordonsslag",selection:{filter:"item",values:types}},
+            {code:"Tid",selection:{filter:"item",values:years}}
+        ];
+        if (variable("ContentsCode")) query.push({code:"ContentsCode",selection:{filter:"item",values:[variable("ContentsCode").values[0]]}});
+        const json = await fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,response:{format:"JSON"}})});
+        if (!Array.isArray(json.data) || !json.data.length) throw new Error("SCB returnerade inga fordonsdata");
+        const regions={};
+        json.data.forEach(row=>{
+            const [region,type,year]=row.key || [];
+            const id = region === "06" ? countyId : region === "00" ? countryId : region;
+            const raw=row.values?.[0];
+            const number=raw===null || raw===undefined || String(raw).trim()==="" ? NaN : Number(String(raw).replace(/\s/g,""));
+            if (!id || !type || !year || !Number.isFinite(number)) return;
+            regions[id] ??= {}; regions[id][year] ??= {}; regions[id][year][type]=number;
+        });
+        if (!Object.keys(regions).length) throw new Error("SCB saknar giltiga fordonsvärden");
+        vehicleTrafficCache={source:metadata.title || embeddedVehicleTrafficData.source,latestYear:years[1],previousYear:years[0],
+            updated:new Date().toISOString().slice(0,10),regions,cachedAt:Date.now(),fallback:false};
         return vehicleTrafficCache;
+    } catch (error) {
+        return {...embeddedVehicleTrafficData,fallback:true,error:error.message};
     }
-    const scbRegions = [...countyMunicipalityIds, "06", "00"];
-    const response = await fetch(`${SCB_VEHICLE_API_BASE}/FordonTrafik`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            query: [
-                { code: "Region", selection: { filter: "item", values: scbRegions } },
-                { code: "Fordonsslag", selection: { filter: "item", values: vehicleTrafficTypes.filter(item => item.id !== "total").map(item => item.id) } },
-                { code: "Tid", selection: { filter: "item", values: ["2024", "2025"] } }
-            ],
-            response: { format: "JSON" }
-        })
-    });
-    if (!response.ok) throw new Error(`SCB FordonTrafik svarade ${response.status}`);
-    const json = await response.json();
-    const regions = {};
-    (json.data || []).forEach(row => {
-        const [scbRegion, typeId, year] = row.key || [];
-        const regionId = scbRegion === "06" ? countyId : scbRegion === "00" ? countryId : scbRegion;
-        const value = Number(String(row.values?.[0] || "").replace(/\s/g, ""));
-        if (!regionId || !typeId || !year || !Number.isFinite(value)) return;
-        regions[regionId] ??= {};
-        regions[regionId][year] ??= {};
-        regions[regionId][year][typeId] = value;
-    });
-    vehicleTrafficCache = {
-        source: "SCB/Trafikanalys Fordon i trafik efter län och kommun samt fordonsslag",
-        latestYear: "2025",
-        previousYear: "2024",
-        updated: "2026-02-12",
-        regions
-    };
-    return vehicleTrafficCache;
 }
 
 function renderVehicleGeoCards(traffic, populationBundle) {
     const selected = currentMunicipality();
     const year = traffic.latestYear;
     const previousYear = traffic.previousYear;
-    const population = populationBundle?.byId?.[selected.id]?.latest;
+    const population = populationBundle?.byId?.[selected.id]?.series?.find(point=>point.period===Number(year));
     updateVehicleNumberCard(
         "vehicle-total",
         vehicleTrafficValue(traffic, selected.id, "total", year),
@@ -3110,9 +3164,9 @@ function renderVehicleGeoCards(traffic, populationBundle) {
     const countyCars = vehicleTrafficValue(traffic, countyId, "10", year);
     const countryCars = vehicleTrafficValue(traffic, countryId, "10", year);
     const carsPer1000 = Number.isFinite(cars) && population?.value ? (cars / population.value) * 1000 : null;
-    const highlandPopulation = populationBundle?.highland?.latest?.value;
-    const countyPopulation = populationBundle?.county?.latest?.value;
-    const countryPopulation = populationBundle?.byId?.[countryId]?.latest?.value;
+    const highlandPopulation = populationBundle?.highland?.series?.find(point=>point.period===Number(year))?.value;
+    const countyPopulation = populationBundle?.county?.series?.find(point=>point.period===Number(year))?.value;
+    const countryPopulation = populationBundle?.byId?.[countryId]?.series?.find(point=>point.period===Number(year))?.value;
     updateVehicleNumberCard(
         "vehicle-cars-per-1000",
         carsPer1000,
@@ -3199,12 +3253,14 @@ function vehicleRowFor(title, regionId, traffic, typeId, color) {
 function vehicleTrafficValue(traffic, regionId, typeId, year) {
     if (regionId === "highland") {
         const values = highlandIds.map(id => vehicleTrafficValue(traffic, id, typeId, year)).filter(Number.isFinite);
-        return values.length ? values.reduce((sum, item) => sum + item, 0) : null;
+        return values.length === highlandIds.length ? values.reduce((sum, item) => sum + item, 0) : null;
     }
     const row = traffic.regions?.[regionId]?.[year];
     if (!row) return null;
     if (typeId === "total") {
-        const total = Object.values(row).filter(Number.isFinite).reduce((sum, item) => sum + item, 0);
+        const values = vehicleTrafficTypes.filter(item => item.id !== "total").map(item => row[item.id]);
+        if (!values.length || values.some(value => !Number.isFinite(value))) return null;
+        const total = values.reduce((sum, item) => sum + item, 0);
         return Number.isFinite(total) ? total : null;
     }
     const value = row[typeId];
@@ -3282,6 +3338,7 @@ async function renderMetricMapTab() {
 }
 
 async function renderMetricMapData() {
+    const revision = viewRevision, request = ++mapRequestRevision;
     const section = sections[mapSectionId] || sections.population;
     const metricDef = section.metrics.find(item => item.id === mapMetricId) || section.metrics[0];
     mapMetricId = metricDef.id;
@@ -3300,6 +3357,7 @@ async function renderMetricMapData() {
 
     try {
         const bundle = await loadMetricBundle(metricDef);
+        if (revision !== viewRevision || request !== mapRequestRevision) return;
         const rows = countyMunicipalityIds
             .map(id => {
                 const municipality = municipalities.find(item => item.id === id);
@@ -3319,6 +3377,7 @@ async function renderMetricMapData() {
             if (summaryEl) summaryEl.innerHTML = `<div class="meta">Ingen data hittades för nyckeltalet.</div>`;
             if (tableEl) tableEl.innerHTML = `<tr><td colspan="4">Ingen data</td></tr>`;
             if (periodEl) periodEl.textContent = "";
+            setBundleStatus([bundle]);
             return;
         }
 
@@ -3371,8 +3430,9 @@ async function renderMetricMapData() {
 
         renderMetricMap(rows, metricDef);
         loadedTabs.add("map");
-        setStatus(`Senast laddad: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
+        setBundleStatus([bundle]);
     } catch (error) {
+        if (revision !== viewRevision || request !== mapRequestRevision) return;
         console.error(error);
         renderMetricMap([], metricDef);
         if (summaryEl) summaryEl.innerHTML = `<div class="meta error">Kunde inte ladda kartdata.</div>`;
@@ -3778,7 +3838,7 @@ function commutingFlowSection(tabId) {
                                 <th>Kommun</th>
                                 <th>In</th>
                                 <th>Ut</th>
-                                <th>Netto</th>
+                                <th>Netto</th><th>Mätår</th>
                             </tr>
                         </thead>
                         <tbody id="${tabId}-commute-table">
@@ -3804,7 +3864,7 @@ function dependencyRatioSection(tabId) {
                         <th>Område</th>
                         <th>Kvot</th>
                         <th>0-19 + 65+</th>
-                        <th>20-64</th>
+                        <th>20-64</th><th>Mätår</th>
                     </tr>
                 </thead>
                 <tbody id="${tabId}-dependency-ratio-table">
@@ -3836,8 +3896,17 @@ function populationShareSection(tabId) {
                     <tr><td colspan="5">Laddar...</td></tr>
                 </tbody>
             </table>
-            <div class="meta">Kommun- och länsbefolkning: SCB via Kolada, KPI N01951. Riket: SCB:s senaste nyckeltal för juli 2026, 10 613 531 invånare.</div>
+            <div class="meta">Befolkning: SCB via Kolada, KPI N01951. Andelar beräknas för ett gemensamt år. Länets befolkning summeras från dess 13 kommuner.</div>
         </article>`;
+}
+
+function commonPeriodPoints(regions) {
+    if (regions.some(region => !region || region.error)) return null;
+    const series = regions.map(region => (region.series || (region.latest ? [region.latest] : []))
+        .filter(point => Number.isFinite(point.value) && point.complete !== false));
+    const years = [...new Set(series[0].map(point=>point.period))].sort((a,b)=>b-a);
+    const period = years.find(year => series.every(points=>points.some(point=>point.period===year)));
+    return period === undefined ? null : { period, points: series.map(points=>points.find(point=>point.period===period)) };
 }
 
 function renderDependencyRatio(tabId, bundles) {
@@ -3856,8 +3925,10 @@ function renderDependencyRatio(tabId, bundles) {
     const ratioText = value => Number.isFinite(value)
         ? `${value.toLocaleString("sv-SE", { maximumFractionDigits: 1 })} per 100`
         : "-";
-    const rowFor = (title, id, youngPoint, workingPoint, olderPoint, highlight = false, total = false) => {
-        const dependents = (youngPoint?.value || 0) + (olderPoint?.value || 0);
+    const rowFor = (title, id, youngData, workingData, olderData, highlight = false, total = false) => {
+        const common = commonPeriodPoints([youngData, workingData, olderData]);
+        const [youngPoint, workingPoint, olderPoint] = common?.points || [];
+        const dependents = common ? youngPoint.value + olderPoint.value : null;
         const working = workingPoint?.value;
         const ratio = Number.isFinite(working) && working > 0 ? (dependents / working) * 100 : null;
         const periods = [youngPoint?.period, workingPoint?.period, olderPoint?.period].filter(Number.isFinite);
@@ -3867,7 +3938,7 @@ function renderDependencyRatio(tabId, bundles) {
             dependents,
             working,
             ratio,
-            period: periods.length ? Math.min(...periods) : null,
+            period: common?.period || null,
             highlight,
             total
         };
@@ -3887,15 +3958,15 @@ function renderDependencyRatio(tabId, bundles) {
             return rowFor(
                 municipality?.name || id,
                 id,
-                youngBundle.byId[id]?.latest,
-                workingBundle.byId[id]?.latest,
-                olderBundle.byId[id]?.latest,
+                youngBundle.byId[id],
+                workingBundle.byId[id],
+                olderBundle.byId[id],
                 id === selected.id
             );
         }),
-        rowFor("Höglandet", "highland", youngBundle.highland.latest, workingBundle.highland.latest, olderBundle.highland.latest, false, true),
-        rowFor("Jönköpings län", "county", youngBundle.county.latest, workingBundle.county.latest, olderBundle.county.latest, false, true),
-        rowFor("Riket", countryId, countryYoung?.latest, countryWorking?.latest, countryOlder?.latest, false, true)
+        rowFor("Höglandet", "highland", youngBundle.highland, workingBundle.highland, olderBundle.highland, false, true),
+        rowFor("Jönköpings län", "county", youngBundle.county, workingBundle.county, olderBundle.county, false, true),
+        rowFor("Riket", countryId, countryYoung, countryWorking, countryOlder, false, true)
     ];
 
     const period = rows.find(row => row.highlight)?.period || rows.find(row => row.period)?.period || "";
@@ -3905,7 +3976,7 @@ function renderDependencyRatio(tabId, bundles) {
             <td>${escapeHtml(row.title)}</td>
             <td>${ratioText(row.ratio)}</td>
             <td>${number(row.dependents)}</td>
-            <td>${number(row.working)}</td>
+            <td>${number(row.working)}</td><td>${row.period || "-"}</td>
         </tr>
     `).join("");
 }
@@ -3931,8 +4002,8 @@ function renderCommutingFlow(tabId, bundles) {
     };
     const rows = countyMunicipalityIds.map(id => {
         const municipality = municipalities.find(item => item.id === id);
-        const inPoint = inBundle.byId[id]?.latest;
-        const outPoint = outBundle.byId[id]?.latest;
+        const common = commonPeriodPoints([inBundle.byId[id], outBundle.byId[id]]);
+        const [inPoint, outPoint] = common?.points || [];
         const inValue = inPoint?.value;
         const outValue = outPoint?.value;
         const net = Number.isFinite(inValue) && Number.isFinite(outValue) ? inValue - outValue : null;
@@ -3943,7 +4014,7 @@ function renderCommutingFlow(tabId, bundles) {
             inValue,
             outValue,
             net,
-            period: periods.length ? Math.min(...periods) : null,
+            period: common?.period || null,
             coords: municipalityCoordinates[id],
             selected: id === selectedMunicipality
         };
@@ -3984,7 +4055,7 @@ function renderCommutingFlow(tabId, bundles) {
             <td>${escapeHtml(row.title)}</td>
             <td>${number(row.inValue)}</td>
             <td>${number(row.outValue)}</td>
-            <td>${signedNumber(row.net)}</td>
+            <td>${signedNumber(row.net)}</td><td>${row.period || "-"}</td>
         </tr>
     `).join("");
 
@@ -4081,60 +4152,30 @@ function commutingPopup(row) {
 function renderPopulationShares(tabId, populationBundle) {
     const tbody = document.getElementById(`${tabId}-population-share-table`);
     const periodEl = document.getElementById(`${tabId}-population-share-period`);
-    if (!tbody || !populationBundle) return;
-
-    const populationFor = id => populationBundle.byId[id]?.latest?.value;
-    const periodFor = id => populationBundle.byId[id]?.latest?.period;
-    const highlandPopulation = populationBundle.highland.latest?.value;
-    const countyPopulation = populationBundle.county.latest?.value;
-    const share = (part, whole) => Number.isFinite(part) && Number.isFinite(whole) && whole > 0
-        ? `${((part / whole) * 100).toLocaleString("sv-SE", { maximumFractionDigits: 1 })}%`
-        : "-";
-
-    const rows = [
-        ...highlandIds.map(id => {
-            const municipality = municipalities.find(item => item.id === id);
-            const population = populationFor(id);
-            return {
-                title: municipality?.name || id,
-                population,
-                highlandShare: share(population, highlandPopulation),
-                countyShare: share(population, countyPopulation),
-                countryShare: share(population, NATIONAL_POPULATION_JULY_2026),
-                selected: id === selectedMunicipality
-            };
-        }),
-        {
-            title: "Höglandet totalt",
-            population: highlandPopulation,
-            highlandShare: "100%",
-            countyShare: share(highlandPopulation, countyPopulation),
-            countryShare: share(highlandPopulation, NATIONAL_POPULATION_JULY_2026),
-            total: true
-        },
-        {
-            title: "Jönköpings län totalt",
-            population: countyPopulation,
-            highlandShare: "-",
-            countyShare: "-",
-            countryShare: share(countyPopulation, NATIONAL_POPULATION_JULY_2026),
-            total: true
-        }
-    ];
-
-    periodEl.textContent = `Kommun/län: ${periodFor(selectedMunicipality) || populationBundle.highland.latest?.period || "-"}. Riket: juli 2026.`;
-    tbody.innerHTML = rows.map(row => `
-        <tr class="${row.selected ? "selected-row" : row.total ? "summary-row" : ""}">
-            <td>${escapeHtml(row.title)}</td>
-            <td>${Number.isFinite(row.population) ? Math.round(row.population).toLocaleString("sv-SE") : "-"}</td>
-            <td>${row.highlandShare}</td>
-            <td>${row.countyShare}</td>
-            <td>${row.countryShare}</td>
-        </tr>
-    `).join("");
+    if (!tbody) return;
+    const required = [...countyMunicipalityIds.map(id => populationBundle.byId[id]), populationBundle.byId[countryId]];
+    const common = commonPeriodPoints(required);
+    if (!common) {
+        periodEl.textContent = "Gemensamt befolkningsår saknas.";
+        tbody.innerHTML = '<tr><td colspan="5">Inga jämförbara uppgifter för samma år.</td></tr>';
+        return;
+    }
+    const populations = Object.fromEntries(countyMunicipalityIds.map((id,i)=>[id,common.points[i].value]));
+    const highland = highlandIds.reduce((sum,id)=>sum+populations[id],0);
+    const county = countyMunicipalityIds.reduce((sum,id)=>sum+populations[id],0);
+    const country = common.points.at(-1).value;
+    const share = (part,whole)=>whole>0 ? `${(100*part/whole).toLocaleString("sv-SE",{maximumFractionDigits:2})}%` : "-";
+    const rows = highlandIds.map(id=>({title:municipalityName(id),population:populations[id],selected:id===selectedMunicipality,
+        highlandShare:share(populations[id],highland),countyShare:share(populations[id],county),countryShare:share(populations[id],country)}));
+    rows.push({title:"Höglandet totalt",population:highland,total:true,highlandShare:share(highland,highland),countyShare:share(highland,county),countryShare:share(highland,country)},
+        {title:"Jönköpings län totalt",population:county,total:true,highlandShare:"-",countyShare:"100%",countryShare:share(county,country)});
+    periodEl.textContent = `Gemensamt befolkningsår: ${common.period}. Kommun, län och rike avser samma år.`;
+    tbody.innerHTML = rows.map(row=>`<tr class="${row.selected ? "selected-row" : row.total ? "summary-row" : ""}">
+        <td>${escapeHtml(row.title)}</td><td>${formatInteger(row.population)}</td><td>${row.highlandShare}</td><td>${row.countyShare}</td><td>${row.countryShare}</td></tr>`).join("");
 }
 
 async function renderBathingWaterTab() {
+    const revision = viewRevision;
     const main = document.getElementById("main");
     setStatus("Laddar badvatten...");
     main.innerHTML = `
@@ -4190,12 +4231,14 @@ async function renderBathingWaterTab() {
 
     const select = document.getElementById("bath-municipality");
     select.value = countyMunicipalityIds.includes(selectedMunicipality) ? selectedMunicipality : "county";
-    select.addEventListener("change", () => renderBathingWaterContent(select.value));
+    select.addEventListener("change", () => renderBathingWaterContent(select.value).catch(()=>{ if (revision === viewRevision) setStatus("Kunde inte ladda badvatten"); }));
 
     try {
         await renderBathingWaterContent(select.value);
+        if (revision !== viewRevision) return;
         setStatus(`Badvatten laddat: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
     } catch (error) {
+        if (revision !== viewRevision) return;
         console.error(error);
         document.getElementById("bath-map").innerHTML = `<div class="loading error">Kunde inte ladda badvatten från HaV.</div>`;
         document.getElementById("bath-table").innerHTML = `<tr><td colspan="4" class="error">Kunde inte ladda badvatten från HaV.</td></tr>`;
@@ -4204,7 +4247,9 @@ async function renderBathingWaterTab() {
 }
 
 async function renderBathingWaterContent(filterId) {
+    const revision = viewRevision, request = ++bathRequestRevision;
     const [allItems, forecastMap] = await Promise.all([loadBathingWaters(), loadBathingForecasts()]);
+    if (revision !== viewRevision || request !== bathRequestRevision) return;
     const countyItems = allItems.filter(item => countyMunicipalityIds.includes(item.municipalityId));
     const visibleItems = filterId === "county"
         ? countyItems
@@ -4221,9 +4266,8 @@ async function renderBathingWaterContent(filterId) {
 
 async function loadBathingWaters() {
     if (bathingWaterCache) return bathingWaterCache;
-    const response = await fetch(`${HAV_API_BASE}/bathing-waters`);
-    if (!response.ok) throw new Error(`HaV badvatten svarade ${response.status}`);
-    const data = await response.json();
+    const data = await fetchJson(`${HAV_API_BASE}/bathing-waters`);
+    if (!Array.isArray(data.watersAndAdvisories)) throw new Error("Oväntat badvattenformat från HaV");
     bathingWaterCache = (data.watersAndAdvisories || [])
         .map(normalizeBathingWater)
         .filter(item => item && Number.isFinite(item.lat) && Number.isFinite(item.lon));
@@ -4233,9 +4277,7 @@ async function loadBathingWaters() {
 async function loadBathingForecasts() {
     if (bathingForecastCache) return bathingForecastCache;
     try {
-        const response = await fetch(`${HAV_API_BASE}/forecasts`);
-        if (!response.ok) throw new Error(`HaV badtemp svarade ${response.status}`);
-        const data = await response.json();
+        const data = await fetchJson(`${HAV_API_BASE}/forecasts`);
         bathingForecastCache = new Map((data.forecasts || []).map(item => [item.bathingWaterId, item.waterForecasts || []]));
     } catch (error) {
         console.warn("Kunde inte ladda badtemperatur från HaV", error);
@@ -4258,9 +4300,9 @@ function normalizeBathingWater(item) {
     const municipality = water.municipality || {};
     const position = water.samplingPointPosition || {};
     const municipalityId = String(municipality.id || "").padStart(4, "0");
-    const lat = Number(position.latitude);
-    const lon = Number(position.longitude);
-    if (!water.id || !municipalityId) return null;
+    const lat = position.latitude === null || position.latitude === undefined ? NaN : Number(position.latitude);
+    const lon = position.longitude === null || position.longitude === undefined ? NaN : Number(position.longitude);
+    if (!water.id || !/^\d{4}$/.test(municipalityId) || municipalityId === "0000") return null;
     return {
         id: water.id,
         name: water.name || "Namnlös badplats",
@@ -4477,10 +4519,13 @@ function loadAfMonthlyBundle(metricDef) {
 }
 
 async function loadMetricBundle(item) {
+    const municipalityId = selectedMunicipality;
     const cacheKey = `${item.id}:${selectedMunicipality}`;
-    if (metricCache.has(cacheKey)) return metricCache.get(cacheKey);
+    const cached = metricCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < CACHE_MAX_AGE) return cached;
     if (item.afMonthlyKey) {
         const bundle = loadAfMonthlyBundle(item);
+        bundle.cachedAt = Date.now();
         metricCache.set(cacheKey, bundle);
         return bundle;
     }
@@ -4491,28 +4536,50 @@ async function loadMetricBundle(item) {
     const highland = aggregateHighland(item, byId);
     const county = byId[countyId]?.latest ? byId[countyId] : aggregateGroup("county", countyMunicipalityIds, item, byId);
     const bundle = { metric: item, byId, highland, county };
-    metricCache.set(cacheKey, bundle);
+    bundle.cachedAt = Date.now();
+    if (!data.some(row => row.error) && municipalityId === selectedMunicipality) metricCache.set(cacheKey, bundle);
     return bundle;
 }
 
 async function loadRegionMetric(regionId, metricDef) {
     try {
         let series = await loadRegionSeries(regionId, metricDef.id);
+        let unavailable = series.unavailable;
+        const sourcePeriod = series.at(-1)?.period;
         if (metricDef.per100kToCount) {
             const populationSeries = await loadRegionSeries(regionId, "N01951");
             series = convertPer100kToCount(series, populationSeries);
+            if (!unavailable && series.at(-1)?.period !== sourcePeriod) unavailable = { period: sourcePeriod, status: "Befolkning för samma år saknas" };
         }
-        return { id: regionId, series, latest: series.at(-1) || null, previous: series.at(-2) || null };
+        return { id: regionId, series, unavailable, latest: unavailable ? null : series.at(-1) || null, previous: unavailable ? null : series.at(-2) || null };
     } catch (error) {
         return { id: regionId, series: [], latest: null, previous: null, error };
     }
 }
 
 async function loadRegionSeries(regionId, kpiId) {
-    const response = await fetch(`${API_BASE}/data/municipality/${regionId}/kpi/${kpiId}`);
-    if (!response.ok) throw new Error(`${kpiId} ${regionId}: ${response.status}`);
-    const json = await response.json();
-    return valuesByYear(json.values || []);
+    let url = `${API_BASE}/data/municipality/${regionId}/kpi/${kpiId}`;
+    const rows = [], visited = new Set();
+    while (url) {
+        if (visited.has(url) || visited.size >= 100) throw new Error("Ogiltig sidindelning från Kolada");
+        if (new URL(url).origin !== new URL(API_BASE).origin) throw new Error("Ogiltig adress från Kolada");
+        visited.add(url);
+        const json = await fetchJson(url);
+        if (!Array.isArray(json.values)) throw new Error("Oväntat dataformat från Kolada");
+        rows.push(...json.values);
+        url = json.next_url ? new URL(json.next_url, API_BASE + "/").href : null;
+    }
+    return valuesByYear(rows);
+}
+
+async function fetchJson(url, options = {}) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (!response.ok) throw new Error(`Datakällan svarade ${response.status}`);
+        return await response.json();
+    } finally { clearTimeout(timeout); }
 }
 
 function convertPer100kToCount(rateSeries, populationSeries) {
@@ -4526,14 +4593,24 @@ function convertPer100kToCount(rateSeries, populationSeries) {
 }
 
 function valuesByYear(rows) {
-    return rows
+    const currentYear = Number(new Intl.DateTimeFormat("sv-SE", { year: "numeric", timeZone: "Europe/Stockholm" }).format(new Date()));
+    const eligible = rows.filter(row => Number.isInteger(Number(row.period)) && Number(row.period) >= 1900 && Number(row.period) <= currentYear);
+    const valid = value => value && !value.isdeleted && value.value !== null && value.value !== undefined &&
+        String(value.value).trim() !== "" && !["Privacy", "Missing"].includes(value.status) && Number.isFinite(Number(value.value));
+    const series = eligible
         .map(row => {
-            const value = (row.values || []).find(item => item.gender === "T") || (row.values || [])[0];
+            const value = (row.values || []).find(item => item.gender === "T");
             const numeric = Number(value?.value);
-            return Number.isFinite(numeric) ? { period: Number(row.period), value: numeric, status: value.status || "" } : null;
+            return valid(value) ? { period: Number(row.period), value: numeric, status: value.status || "" } : null;
         })
         .filter(Boolean)
         .sort((a, b) => a.period - b.period);
+    const latestRow = [...eligible].sort((a, b) => Number(a.period) - Number(b.period)).at(-1);
+    const latestValue = latestRow?.values?.find(item => item.gender === "T");
+    if (latestRow && !valid(latestValue)) Object.defineProperty(series, "unavailable", {
+        value: { period: Number(latestRow.period), status: latestValue?.status || "Missing" }
+    });
+    return series;
 }
 
 function aggregateHighland(metricDef, byId) {
@@ -4547,12 +4624,15 @@ function aggregateGroup(id, regionIds, metricDef, byId) {
             .map(id => byId[id]?.series.find(point => point.period === period)?.value)
             .filter(Number.isFinite);
         if (!values.length) return null;
+        if (values.length !== regionIds.length) return { period, value: null, complete: false, count: values.length };
         const value = metricDef.aggregate === "sum"
             ? values.reduce((sum, item) => sum + item, 0)
             : values.reduce((sum, item) => sum + item, 0) / values.length;
-        return { period, value };
+        return { period, value, complete: true, count: values.length };
     }).filter(Boolean);
-    return { id, series, latest: series.at(-1) || null, previous: series.at(-2) || null };
+    const latest = series.at(-1);
+    return { id, series, latest: latest?.complete ? latest : null,
+        previous: series.at(-2)?.complete ? series.at(-2) : null, incomplete: Boolean(latest && !latest.complete) };
 }
 
 function renderCard(tabId, bundle) {
@@ -4562,8 +4642,9 @@ function renderCard(tabId, bundle) {
     const country = bundle.byId[countryId];
 
     if (!selected?.latest) {
-        card.querySelector(".value").textContent = "Ingen data";
-        card.querySelector(".delta").textContent = "Kolada saknar värde för vald kommun.";
+        card.querySelector(".value").textContent = selected?.unavailable?.status === "Privacy" ? "Sekretess" : "Ingen data";
+        card.querySelector(".delta").textContent = selected?.error ? "Datakällan kunde inte hämtas. Försök igen." :
+            selected?.unavailable ? `Uppgift saknas eller är skyddad, ${selected.unavailable.period}.` : "Kolada saknar värde för vald kommun.";
         card.querySelector(".delta").className = "meta delta bad";
         return;
     }
@@ -4578,14 +4659,19 @@ function renderCard(tabId, bundle) {
 
     const minis = card.querySelectorAll(".mini-value");
     minis[0].textContent = formatMaybe(bundle.highland.latest?.value, bundle.metric);
+    minis[0].previousElementSibling.textContent = bundle.metric.aggregate === "sum" ? "Höglandet" : "Höglandet (kommunmedel)";
     minis[1].textContent = formatMaybe(bundle.county.latest?.value, bundle.metric);
     minis[2].textContent = formatMaybe(country?.latest?.value, bundle.metric);
 }
 
 async function renderComparison(tabId, metricDef) {
+    const revision = viewRevision;
+    const picker = document.getElementById(`${tabId}-metric`);
+    if (picker && picker.value !== metricDef.id) return;
     const selectedTitle = document.getElementById(`${tabId}-selected-title`);
     if (selectedTitle) selectedTitle.textContent = `${metricDef.group}: ${metricDef.title}`;
     const bundle = await loadMetricBundle(metricDef);
+    if (revision !== viewRevision || (picker && picker.value !== metricDef.id)) return;
     const rows = comparisonRows(bundle);
     drawBarChart(document.getElementById(`${tabId}-chart`), rows, metricDef);
     document.getElementById(`${tabId}-legend`).innerHTML = rows
@@ -4673,7 +4759,7 @@ function drawMonthlyTrendChart(canvas, series, metricDef) {
         ctx.stroke();
         ctx.fillStyle = "#65707a";
         ctx.textAlign = "right";
-        ctx.fillText(formatAxis(tick, metricDef.format), padding - 8, y);
+        ctx.fillText(formatAxis(tick, metricDef), padding - 8, y);
     });
 
     ctx.strokeStyle = colors.selected;
@@ -4709,7 +4795,7 @@ function drawMonthlyTrendChart(canvas, series, metricDef) {
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#555";
-        ctx.fillText(formatMetricPeriod(point.period, metricDef).replace(" 2026", ""), 0, 0);
+        ctx.fillText(formatMetricPeriod(point.period, metricDef), 0, 0);
         ctx.restore();
     });
 
@@ -4734,8 +4820,8 @@ function comparisonRows(bundle) {
     return [
         rowFor(selected.name, selected.id, bundle.byId[selected.id], colors.selected),
         ...countyMunicipalities,
-        rowFor("Höglandet", "highland", bundle.highland, colors.highland),
-        rowFor("Jönköpings län", "county", bundle.county, colors.county),
+        rowFor(bundle.metric.aggregate === "sum" ? "Höglandet" : "Höglandet (kommunmedel)", "highland", bundle.highland, colors.highland),
+        rowFor(bundle.county.id === "county" && bundle.metric.aggregate !== "sum" ? "Jönköpings län (kommunmedel)" : "Jönköpings län", "county", bundle.county, colors.county),
         rowFor("Riket", countryId, bundle.byId[countryId], colors.country)
     ];
 }
@@ -4746,6 +4832,11 @@ function rowFor(title, id, data, color) {
 
 function drawBarChart(canvas, rows, metricDef) {
     if (!canvas) return;
+    if (metricDef.scale && metricDef.scale !== 1) {
+        const scaled = point => point ? { ...point, value: point.value * metricDef.scale } : null;
+        rows = rows.map(row => ({ ...row, latest: scaled(row.latest), previous: scaled(row.previous) }));
+        metricDef = { ...metricDef, scale: 1 };
+    }
     const ctx = canvas.getContext("2d");
     const rect = canvas.getBoundingClientRect();
     const ratio = window.devicePixelRatio || 1;
@@ -4789,7 +4880,7 @@ function drawBarChart(canvas, rows, metricDef) {
         ctx.stroke();
         ctx.fillStyle = "#65707a";
         ctx.textAlign = "right";
-        ctx.fillText(formatAxis(tick, metricDef.format), padding - 8, y);
+        ctx.fillText(formatAxis(tick, metricDef), padding - 8, y);
     });
 
     const slot = chartWidth / rows.length;
@@ -4858,26 +4949,31 @@ function formatMaybe(value, metricDef) {
 }
 
 function formatValue(value, metricDef) {
+    value *= metricDef.scale || 1;
     if (metricDef.format === "currency") return `${Math.round(value).toLocaleString("sv-SE")} kr${metricDef.suffix || ""}`;
     if (metricDef.format === "integer") return `${Math.round(value).toLocaleString("sv-SE")}${metricDef.suffix || ""}`;
     if (metricDef.format === "percent") return `${value.toLocaleString("sv-SE", { maximumFractionDigits: 1 })}%${metricDef.suffix || ""}`;
-    return `${value.toLocaleString("sv-SE", { maximumFractionDigits: 1 })}${metricDef.suffix || ""}`;
+    return `${value.toLocaleString("sv-SE", { maximumFractionDigits: metricDef.decimals ?? 1 })}${metricDef.suffix || ""}`;
 }
 
-function formatAxis(value, format) {
+function formatAxis(value, metricDef) {
+    const format = typeof metricDef === "string" ? metricDef : metricDef.format;
     if (format === "currency") return `${Math.round(value).toLocaleString("sv-SE")} kr`;
     if (format === "integer") return Math.round(value).toLocaleString("sv-SE");
     if (format === "percent") return `${value.toLocaleString("sv-SE", { maximumFractionDigits: 0 })}%`;
-    return value.toLocaleString("sv-SE", { maximumFractionDigits: 0 });
+    return value.toLocaleString("sv-SE", { maximumFractionDigits: metricDef.decimals ?? 1 });
 }
 
 function formatDelta(value, metricDef) {
+    value *= metricDef.scale || 1;
+    const decimals = metricDef.decimals ?? (["integer", "currency"].includes(metricDef.format) ? 0 : 1);
+    if (value !== 0 && Math.abs(value) < Math.pow(10, -decimals) / 2) return `${value > 0 ? "+" : "−"}<${Math.pow(10, -decimals).toLocaleString("sv-SE")} ${metricDef.format === "percent" ? "procentenheter" : metricDef.format === "currency" ? "kr" : ""}`;
     const sign = value > 0 ? "+" : value < 0 ? "−" : "";
     const absolute = Math.abs(value);
     if (metricDef.format === "percent") return `${sign}${absolute.toLocaleString("sv-SE", { maximumFractionDigits: 1 })} procentenheter`;
     if (metricDef.format === "currency") return `${sign}${Math.round(absolute).toLocaleString("sv-SE")} kr${metricDef.suffix || ""}`;
     if (metricDef.format === "integer") return `${sign}${Math.round(absolute).toLocaleString("sv-SE")}${metricDef.suffix || ""}`;
-    return `${sign}${absolute.toLocaleString("sv-SE", { maximumFractionDigits: 1 })}${metricDef.suffix || ""}`;
+    return `${sign}${absolute.toLocaleString("sv-SE", { maximumFractionDigits: metricDef.decimals ?? 1 })}${metricDef.suffix || ""}`;
 }
 
 function tone(delta, metricDef) {
@@ -4888,6 +4984,12 @@ function tone(delta, metricDef) {
 
 function setStatus(text) {
     document.getElementById("load-status").textContent = text;
+}
+
+function setBundleStatus(bundles) {
+    const errors = bundles.flatMap(bundle => Object.values(bundle.byId || {})).filter(row => row.error);
+    setStatus(errors.length ? `Hämtningsfel: ${errors.length} serier kunde inte laddas. Byt flik eller försök igen.` :
+        `Senast laddad: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
 }
 
 function escapeHtml(value) {

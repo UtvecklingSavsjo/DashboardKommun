@@ -1,0 +1,190 @@
+TAP version 13
+# Subtest: JavaScript parses and all 13 municipality IDs are unique
+ok 1 - JavaScript parses and all 13 municipality IDs are unique
+  ---
+  duration_ms: 6.7486
+  type: 'test'
+  ...
+# Subtest: a measured zero remains a measured zero
+ok 2 - a measured zero remains a measured zero
+  ---
+  duration_ms: 17.5999
+  type: 'test'
+  ...
+# Subtest: missing null must not become a measured zero
+ok 3 - missing null must not become a measured zero
+  ---
+  duration_ms: 1.7717
+  type: 'test'
+  ...
+# Subtest: empty string must not become a measured zero
+ok 4 - empty string must not become a measured zero
+  ---
+  duration_ms: 2.0943
+  type: 'test'
+  ...
+# Subtest: a gender-specific observation must not silently replace total T
+ok 5 - a gender-specific observation must not silently replace total T
+  ---
+  duration_ms: 1.6673
+  type: 'test'
+  ...
+# Subtest: an isdeleted observation must not be used
+ok 6 - an isdeleted observation must not be used
+  ---
+  duration_ms: 1.9783
+  type: 'test'
+  ...
+# Subtest: a complete group sum reconciles
+ok 7 - a complete group sum reconciles
+  ---
+  duration_ms: 1.8011
+  type: 'test'
+  ...
+# Subtest: a partial group must not be presented as a complete total
+ok 8 - a partial group must not be presented as a complete total
+  ---
+  duration_ms: 3.101
+  type: 'test'
+  ...
+# Subtest: 2025 procurement environmental share uses the documented procurement denominator
+ok 9 - 2025 procurement environmental share uses the documented procurement denominator
+  ---
+  duration_ms: 1.9597
+  type: 'test'
+  ...
+# Subtest: procurement cards must not label 2025/2026 observations as 2024
+ok 10 - procurement cards must not label 2025/2026 observations as 2024
+  ---
+  duration_ms: 1.7347
+  type: 'test'
+  ...
+# Subtest: procurement rows have unique municipality-year keys and valid non-null percentages
+ok 11 - procurement rows have unique municipality-year keys and valid non-null percentages
+  ---
+  duration_ms: 1.4701
+  type: 'test'
+  ...
+# Subtest: embedded AF series have unique increasing periods and valid percentage values
+ok 12 - embedded AF series have unique increasing periods and valid percentage values
+  ---
+  duration_ms: 1.6266
+  type: 'test'
+  ...
+# Subtest: vehicle totals must not count empty objects as zero
+ok 13 - vehicle totals must not count empty objects as zero
+  ---
+  duration_ms: 3.3678
+  type: 'test'
+  ...
+# Subtest: API failure is retained on region result
+ok 14 - API failure is retained on region result
+  ---
+  duration_ms: 1.7051
+  type: 'test'
+  ...
+# Subtest: dependency ratio requires all component counts
+ok 15 - dependency ratio requires all component counts
+  ---
+  duration_ms: 1.6308
+  type: 'test'
+  ...
+# Subtest: crime rate conversion uses a population from the same year
+ok 16 - crime rate conversion uses a population from the same year
+  ---
+  duration_ms: 1.2259
+  type: 'test'
+  ...
+# Subtest: HTML declares Swedish and a mobile viewport
+ok 17 - HTML declares Swedish and a mobile viewport
+  ---
+  duration_ms: 0.0747
+  type: 'test'
+  ...
+# Subtest: N45703 source unit tkr/inv must be preserved or converted to kr/inv
+ok 18 - N45703 source unit tkr/inv must be preserved or converted to kr/inv
+  ---
+  duration_ms: 3.5407
+  type: 'test'
+  ...
+# Subtest: Gini indices retain three decimals needed to compare income inequality
+ok 19 - Gini indices retain three decimals needed to compare income inequality
+  ---
+  duration_ms: 1.3083
+  type: 'test'
+  ...
+# Subtest: only periods valid as of today can become a latest observation
+ok 20 - only periods valid as of today can become a latest observation
+  ---
+  duration_ms: 1.1798
+  type: 'test'
+  ...
+# Subtest: latest missing or private observation is not silently replaced by an older year
+ok 21 - latest missing or private observation is not silently replaced by an older year
+  ---
+  duration_ms: 1.3729
+  type: 'test'
+  ...
+# Subtest: paginated data includes later pages
+ok 22 - paginated data includes later pages
+  ---
+  duration_ms: 2.1356
+  type: 'test'
+  ...
+# Subtest: an incomplete newer year is not replaced by an unlabelled older group total
+ok 23 - an incomplete newer year is not replaced by an unlabelled older group total
+  ---
+  duration_ms: 1.4178
+  type: 'test'
+  ...
+# Subtest: dependency ratio uses a common year rather than mixing latest counts
+ok 24 - dependency ratio uses a common year rather than mixing latest counts
+  ---
+  duration_ms: 1.7934
+  type: 'test'
+  ...
+# Subtest: procurement missing shares do not become zero in a weighted result
+ok 25 - procurement missing shares do not become zero in a weighted result
+  ---
+  duration_ms: 1.286
+  type: 'test'
+  ...
+# Subtest: empty simulator data stops calculation instead of manufacturing zero finances
+ok 26 - empty simulator data stops calculation instead of manufacturing zero finances
+  ---
+  duration_ms: 19.7359
+  type: 'test'
+  ...
+# Subtest: vehicles select the latest two years from source metadata
+ok 27 - vehicles select the latest two years from source metadata
+  ---
+  duration_ms: 2.0062
+  type: 'test'
+  ...
+# Subtest: vehicle fallback is explicitly marked when SCB is unavailable
+ok 28 - vehicle fallback is explicitly marked when SCB is unavailable
+  ---
+  duration_ms: 1.3181
+  type: 'test'
+  ...
+# Subtest: cars per 1000 inhabitants uses population for the vehicle year
+ok 29 - cars per 1000 inhabitants uses population for the vehicle year
+  ---
+  duration_ms: 1.4859
+  type: 'test'
+  ...
+# Subtest: procurement cards can use the latest available year for their own measure
+ok 30 - procurement cards can use the latest available year for their own measure
+  ---
+  duration_ms: 1.2506
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 221.5456

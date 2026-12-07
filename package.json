@@ -1,0 +1,16 @@
+{
+  "name": "dashboard-kommun",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Statisk kommundashboard med datakvalitets- och webbläsartester",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node tests/browser-smoke.cjs",
+    "audit:live": "node tests/live-sources.cjs"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": {
+    "leaflet": "1.9.4",
+    "playwright": "1.65.2"
+  }
+}

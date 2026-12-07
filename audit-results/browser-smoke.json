@@ -1,0 +1,320 @@
+{
+  "reviewedDate": "2026-12-07",
+  "retrievedAt": "2026-12-07T09:18:59.797Z",
+  "mode": "controlled API fixtures; not validation of official statistics",
+  "tabs": [
+    {
+      "id": "overview",
+      "label": "Översikt",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "population",
+      "label": "Befolkning",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "migration",
+      "label": "Migration",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "crime",
+      "label": "Brott",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "work",
+      "label": "Arbete och livsvillkor",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "income",
+      "label": "Inkomst och hushåll",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "business",
+      "label": "Näringsliv och pendling",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "procurement",
+      "label": "Upphandling",
+      "status": "Visar upphandlingsstatistik.",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "economy",
+      "label": "Ekonomi",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "budgetsimulator",
+      "label": "Budgetsimulator",
+      "status": "Budgetsimulator laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "school",
+      "label": "Skola och kompetens",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "housing",
+      "label": "Bostäder och infrastruktur",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "democracy",
+      "label": "Val och demokrati",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "climate",
+      "label": "Miljö och klimat",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "vehicles",
+      "label": "Fordon",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "bathing",
+      "label": "Badvatten",
+      "status": "Badvatten laddat: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "map",
+      "label": "Karta",
+      "status": "Senast laddad: 10:19",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    },
+    {
+      "id": "timesimulator",
+      "label": "Tidssimulator",
+      "status": "Tidssimulator laddad",
+      "panel": 1,
+      "loading": false,
+      "errors": []
+    }
+  ],
+  "errors": [],
+  "municipalitySwitch": {
+    "name": "Jönköping",
+    "panel": 1
+  },
+  "metricSwitch": "Ålder: Invånare 0-19 år, andel av totalen",
+  "mobile": {
+    "width": 390,
+    "documentWidth": 390
+  },
+  "procurementCardYears": [
+    "Mätår2025",
+    "Mätår2024",
+    "Mätår2026",
+    "Mätår2024",
+    "Mätår2024",
+    "Mätår2024"
+  ],
+  "officialNullRendering": {
+    "id": "N01986",
+    "period": 2025,
+    "sourceValue": null,
+    "displayed": "Sekretess"
+  },
+  "officialTurnoverRendering": {
+    "id": "N45703",
+    "unit": "tkr/inv",
+    "sourceValue": 481.622416,
+    "displayed": "481 622 kr/inv"
+  },
+  "outage": {
+    "status": "Hämtningsfel: 135 serier kunde inte laddas. Byt flik eller försök igen.",
+    "missingCards": [
+      "Ingen data",
+      "Ingen data",
+      "Ingen data",
+      "6,6%",
+      "Ingen data",
+      "Ingen data",
+      "Ingen data",
+      "Ingen data",
+      "Ingen data",
+      "Ingen data"
+    ],
+    "messages": [
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "−<0,1 procentenheter från juli 2026 · mätmånad augusti 2026",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen.",
+      "Datakällan kunde inte hämtas. Försök igen."
+    ]
+  },
+  "fastTabSwitch": {
+    "errors": [],
+    "active": "timesimulator",
+    "panel": "timesimulator"
+  },
+  "metricChangedWhileLoading": "Ålder: Invånare 0-19 år, andel av totalen",
+  "checks": [
+    {
+      "name": "tab:overview",
+      "pass": true
+    },
+    {
+      "name": "tab:population",
+      "pass": true
+    },
+    {
+      "name": "tab:migration",
+      "pass": true
+    },
+    {
+      "name": "tab:crime",
+      "pass": true
+    },
+    {
+      "name": "tab:work",
+      "pass": true
+    },
+    {
+      "name": "tab:income",
+      "pass": true
+    },
+    {
+      "name": "tab:business",
+      "pass": true
+    },
+    {
+      "name": "tab:procurement",
+      "pass": true
+    },
+    {
+      "name": "tab:economy",
+      "pass": true
+    },
+    {
+      "name": "tab:budgetsimulator",
+      "pass": true
+    },
+    {
+      "name": "tab:school",
+      "pass": true
+    },
+    {
+      "name": "tab:housing",
+      "pass": true
+    },
+    {
+      "name": "tab:democracy",
+      "pass": true
+    },
+    {
+      "name": "tab:climate",
+      "pass": true
+    },
+    {
+      "name": "tab:vehicles",
+      "pass": true
+    },
+    {
+      "name": "tab:bathing",
+      "pass": true
+    },
+    {
+      "name": "tab:map",
+      "pass": true
+    },
+    {
+      "name": "tab:timesimulator",
+      "pass": true
+    },
+    {
+      "name": "municipality-switch",
+      "pass": true
+    },
+    {
+      "name": "metric-switch",
+      "pass": true
+    },
+    {
+      "name": "mobile-without-page-overflow",
+      "pass": true
+    },
+    {
+      "name": "outage-status-is-error",
+      "pass": true
+    },
+    {
+      "name": "fast-tab-switch-without-runtime-error",
+      "pass": true
+    },
+    {
+      "name": "official-null-is-not-zero",
+      "pass": true
+    },
+    {
+      "name": "official-tkr-unit-is-preserved",
+      "pass": true
+    },
+    {
+      "name": "metric-title-survives-initial-load",
+      "pass": true
+    }
+  ]
+}

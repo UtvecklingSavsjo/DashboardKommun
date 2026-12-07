@@ -1,0 +1,6 @@
+node_modules/
+.work/
+audit-results/*-run.log
+audit-results/progress-*
+audit-results/baseline-expanded.tap
+audit-results/baseline-data-quality.tap
