@@ -1,12 +1,12 @@
 {
   "reviewedDate": "2026-12-07",
-  "retrievedAt": "2026-12-07T09:18:59.797Z",
+  "retrievedAt": "2026-12-07T09:27:50.377Z",
   "mode": "controlled API fixtures; not validation of official statistics",
   "tabs": [
     {
       "id": "overview",
       "label": "Översikt",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -14,7 +14,7 @@
     {
       "id": "population",
       "label": "Befolkning",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -22,7 +22,7 @@
     {
       "id": "migration",
       "label": "Migration",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -30,7 +30,7 @@
     {
       "id": "crime",
       "label": "Brott",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -38,7 +38,7 @@
     {
       "id": "work",
       "label": "Arbete och livsvillkor",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -46,7 +46,7 @@
     {
       "id": "income",
       "label": "Inkomst och hushåll",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -54,7 +54,7 @@
     {
       "id": "business",
       "label": "Näringsliv och pendling",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -70,7 +70,7 @@
     {
       "id": "economy",
       "label": "Ekonomi",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -78,7 +78,7 @@
     {
       "id": "budgetsimulator",
       "label": "Budgetsimulator",
-      "status": "Budgetsimulator laddad: 10:19",
+      "status": "Budgetsimulator laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -86,7 +86,7 @@
     {
       "id": "school",
       "label": "Skola och kompetens",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -94,7 +94,7 @@
     {
       "id": "housing",
       "label": "Bostäder och infrastruktur",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -102,7 +102,7 @@
     {
       "id": "democracy",
       "label": "Val och demokrati",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -110,7 +110,7 @@
     {
       "id": "climate",
       "label": "Miljö och klimat",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -118,7 +118,7 @@
     {
       "id": "vehicles",
       "label": "Fordon",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -126,7 +126,7 @@
     {
       "id": "bathing",
       "label": "Badvatten",
-      "status": "Badvatten laddat: 10:19",
+      "status": "Badvatten laddat: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -134,7 +134,7 @@
     {
       "id": "map",
       "label": "Karta",
-      "status": "Senast laddad: 10:19",
+      "status": "Senast laddad: 10:27",
       "panel": 1,
       "loading": false,
       "errors": []
@@ -211,6 +211,12 @@
     "panel": "timesimulator"
   },
   "metricChangedWhileLoading": "Ålder: Invånare 0-19 år, andel av totalen",
+  "vehicleTypeChangedWhileLoading": "Personbilar - mätår 2025",
+  "forecastOutage": {
+    "status": "Badplatser laddade; temperaturprognosen kunde inte hämtas.",
+    "count": "Ej tillgänglig",
+    "places": "1"
+  },
   "checks": [
     {
       "name": "tab:overview",
@@ -305,15 +311,31 @@
       "pass": true
     },
     {
-      "name": "official-null-is-not-zero",
+      "name": "official-null-is-secret",
       "pass": true
     },
     {
-      "name": "official-tkr-unit-is-preserved",
+      "name": "official-tkr-unit-is-converted",
       "pass": true
     },
     {
       "name": "metric-title-survives-initial-load",
+      "pass": true
+    },
+    {
+      "name": "vehicle-type-survives-initial-load",
+      "pass": true
+    },
+    {
+      "name": "procurement-six-card-periods",
+      "pass": true
+    },
+    {
+      "name": "forecast-outage-keeps-places-and-marks-unavailable",
+      "pass": true
+    },
+    {
+      "name": "no-unhandled-page-errors",
       "pass": true
     }
   ]

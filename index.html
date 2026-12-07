@@ -1647,7 +1647,9 @@ let selectedMunicipality = DEFAULT_MUNICIPALITY;
 const loadedTabs = new Set();
 const metricCache = new Map();
 let bathingWaterCache = null;
+let bathingWaterFetchedAt = 0;
 let bathingForecastCache = null;
+let bathingForecastFetchedAt = 0;
 let bathLeafletMap = null;
 let bathLeafletMarkers = new Map();
 let bathResizeObserver = null;
@@ -2773,6 +2775,7 @@ function formatInputValue(value, suffix) {
 }
 
 function formatInteger(value) {
+    if (!Number.isFinite(value)) return "-";
     return Math.round(value).toLocaleString("sv-SE");
 }
 
@@ -3026,8 +3029,8 @@ async function renderVehiclesTab() {
             ? ` Reservdata från ${traffic.updated}, statistikår ${traffic.latestYear}. SCB kunde inte hämtas.`
             : ` SCB hämtad ${traffic.updated}, statistikår ${traffic.latestYear}.`;
         renderVehicleGeoCards(traffic, null);
-        renderVehicleComparison(traffic, "total");
         const select = document.getElementById("vehicle-type-select");
+        renderVehicleComparison(traffic, select.value);
         select.addEventListener("change", () => renderVehicleComparison(traffic, select.value));
         setStatus(`Fordon laddat: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
 
@@ -3102,24 +3105,31 @@ async function loadVehicleTrafficData() {
         const years = variable("Tid")?.values?.filter(year=>Number(year)<=new Date().getFullYear()).sort((a,b)=>Number(a)-Number(b)).slice(-2);
         if (years?.length !== 2 || !variable("Fordonsslag")) throw new Error("SCB:s tabellstruktur har ändrats");
         const wantedTypes = vehicleTrafficTypes.filter(item=>item.id!=="total").map(item=>item.id);
-        const types = wantedTypes.filter(id=>variable("Fordonsslag").values.includes(id));
-        if (!types.length) throw new Error("SCB saknar förväntade fordonsslag");
+        const sourceTypes = variable("Fordonsslag").values;
+        if (sourceTypes.length !== wantedTypes.length || wantedTypes.some(id=>!sourceTypes.includes(id)))
+            throw new Error("SCB:s fordonsklasser har ändrats; reservdata används tills definitionerna granskats");
+        const types = wantedTypes;
+        if (!variable("ContentsCode")?.values.includes("TK1001AC")) throw new Error("SCB:s antalsmått har ändrats");
         const codes = [...countyMunicipalityIds,"06","00"].filter(id=>variable("Region")?.values.includes(id));
         const query = [
             {code:"Region",selection:{filter:"item",values:codes}},
             {code:"Fordonsslag",selection:{filter:"item",values:types}},
             {code:"Tid",selection:{filter:"item",values:years}}
         ];
-        if (variable("ContentsCode")) query.push({code:"ContentsCode",selection:{filter:"item",values:[variable("ContentsCode").values[0]]}});
+        if (variable("ContentsCode")) query.push({code:"ContentsCode",selection:{filter:"item",values:["TK1001AC"]}});
         const json = await fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,response:{format:"JSON"}})});
         if (!Array.isArray(json.data) || !json.data.length) throw new Error("SCB returnerade inga fordonsdata");
+        const dimensions = json.columns?.filter(column=>column.code!=="ContentsCode").map(column=>column.code);
+        if (!dimensions || dimensions.length!==3 || ["Region","Fordonsslag","Tid"].some(code=>!dimensions.includes(code)))
+            throw new Error("SCB:s svarskolumner har ändrats");
         const regions={};
         json.data.forEach(row=>{
-            const [region,type,year]=row.key || [];
+            const [region,type,year] = ["Region","Fordonsslag","Tid"].map(code=>row.key?.[dimensions.indexOf(code)]);
+            if (!codes.includes(region) || !types.includes(type) || !years.includes(year)) throw new Error("SCB returnerade oväntade dimensionsvärden");
             const id = region === "06" ? countyId : region === "00" ? countryId : region;
             const raw=row.values?.[0];
             const number=raw===null || raw===undefined || String(raw).trim()==="" ? NaN : Number(String(raw).replace(/\s/g,""));
-            if (!id || !type || !year || !Number.isFinite(number)) return;
+            if (!id || !type || !year || !Number.isFinite(number) || number<0 || !Number.isInteger(number)) return;
             regions[id] ??= {}; regions[id][year] ??= {}; regions[id][year][type]=number;
         });
         if (!Object.keys(regions).length) throw new Error("SCB saknar giltiga fordonsvärden");
@@ -3404,11 +3414,11 @@ async function renderMetricMapData() {
                     <span class="map-summary-value">${selectedRow?.rank ? `${selectedRow.rank} av ${rows.length}` : "-"}</span>
                 </div>
                 <div class="map-summary-row">
-                    <span class="map-summary-label">Höglandet</span>
+                    <span class="map-summary-label">${areaLabel("Höglandet", bundle.highland)}</span>
                     <span class="map-summary-value">${formatMaybe(bundle.highland.latest?.value, metricDef)}</span>
                 </div>
                 <div class="map-summary-row">
-                    <span class="map-summary-label">Jönköpings län</span>
+                    <span class="map-summary-label">${areaLabel("Jönköpings län", bundle.county)}</span>
                     <span class="map-summary-value">${formatMaybe(bundle.county.latest?.value, metricDef)}</span>
                 </div>
                 <div class="map-summary-row">
@@ -4194,7 +4204,7 @@ async function renderBathingWaterTab() {
                 </div>
             </div>
             <div class="kpi-grid" id="bath-cards">
-                ${["Badplatser", "Kommuner", "EU-bad", "Pågående avrådan"].map(title => `
+                ${["Badplatser", "Kommuner", "Badplatser med prognos", "Pågående avrådan"].map(title => `
                     <article class="card">
                         <h3>${title}</h3>
                         <div class="value">Laddar...</div>
@@ -4236,7 +4246,7 @@ async function renderBathingWaterTab() {
     try {
         await renderBathingWaterContent(select.value);
         if (revision !== viewRevision) return;
-        setStatus(`Badvatten laddat: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
+
     } catch (error) {
         if (revision !== viewRevision) return;
         console.error(error);
@@ -4262,26 +4272,39 @@ async function renderBathingWaterContent(filterId) {
     renderBathingCards(visibleWithForecasts, filterId);
     renderBathingMap(visibleWithForecasts);
     renderBathingTable(visibleWithForecasts);
+    if (forecastMap.error) {
+        const forecastCard = document.querySelectorAll("#bath-cards .card")[2];
+        if (forecastCard) {
+            forecastCard.querySelector(".value").textContent = "Ej tillgänglig";
+            forecastCard.querySelector(".meta").textContent = "Temperaturprognosen kunde inte hämtas. Försök igen.";
+        }
+        setStatus("Badplatser laddade; temperaturprognosen kunde inte hämtas.");
+    } else setStatus(`Badvatten laddat: ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`);
 }
 
 async function loadBathingWaters() {
-    if (bathingWaterCache) return bathingWaterCache;
+    if (bathingWaterCache && Date.now()-bathingWaterFetchedAt < CACHE_MAX_AGE) return bathingWaterCache;
     const data = await fetchJson(`${HAV_API_BASE}/bathing-waters`);
     if (!Array.isArray(data.watersAndAdvisories)) throw new Error("Oväntat badvattenformat från HaV");
     bathingWaterCache = (data.watersAndAdvisories || [])
         .map(normalizeBathingWater)
         .filter(item => item && Number.isFinite(item.lat) && Number.isFinite(item.lon));
+    bathingWaterFetchedAt = Date.now();
     return bathingWaterCache;
 }
 
 async function loadBathingForecasts() {
-    if (bathingForecastCache) return bathingForecastCache;
+    if (bathingForecastCache && Date.now()-bathingForecastFetchedAt < CACHE_MAX_AGE) return bathingForecastCache;
     try {
         const data = await fetchJson(`${HAV_API_BASE}/forecasts`);
-        bathingForecastCache = new Map((data.forecasts || []).map(item => [item.bathingWaterId, item.waterForecasts || []]));
+        if (!Array.isArray(data.forecasts)) throw new Error("Oväntat prognosformat från HaV");
+        bathingForecastCache = new Map(data.forecasts.map(item => [item.bathingWaterId, item.waterForecasts || []]));
+        bathingForecastFetchedAt = Date.now();
     } catch (error) {
         console.warn("Kunde inte ladda badtemperatur från HaV", error);
-        bathingForecastCache = new Map();
+        const unavailable = new Map();
+        unavailable.error = error;
+        return unavailable;
     }
     return bathingForecastCache;
 }
@@ -4618,12 +4641,11 @@ function aggregateHighland(metricDef, byId) {
 }
 
 function aggregateGroup(id, regionIds, metricDef, byId) {
-    const allYears = [...new Set(regionIds.flatMap(regionId => byId[regionId]?.series.map(point => point.period) || []))].sort((a, b) => a - b);
+    const allYears = [...new Set(regionIds.flatMap(regionId => [...(byId[regionId]?.series || []).map(point => point.period), ...(byId[regionId]?.unavailable?.period ? [byId[regionId].unavailable.period] : [])]))].sort((a, b) => a - b);
     const series = allYears.map(period => {
         const values = regionIds
             .map(id => byId[id]?.series.find(point => point.period === period)?.value)
             .filter(Number.isFinite);
-        if (!values.length) return null;
         if (values.length !== regionIds.length) return { period, value: null, complete: false, count: values.length };
         const value = metricDef.aggregate === "sum"
             ? values.reduce((sum, item) => sum + item, 0)
@@ -4631,7 +4653,7 @@ function aggregateGroup(id, regionIds, metricDef, byId) {
         return { period, value, complete: true, count: values.length };
     }).filter(Boolean);
     const latest = series.at(-1);
-    return { id, series, latest: latest?.complete ? latest : null,
+    return { id, series, aggregation: metricDef.aggregate === "sum" ? "sum" : "unweightedMean", latest: latest?.complete ? latest : null,
         previous: series.at(-2)?.complete ? series.at(-2) : null, incomplete: Boolean(latest && !latest.complete) };
 }
 
@@ -4659,7 +4681,8 @@ function renderCard(tabId, bundle) {
 
     const minis = card.querySelectorAll(".mini-value");
     minis[0].textContent = formatMaybe(bundle.highland.latest?.value, bundle.metric);
-    minis[0].previousElementSibling.textContent = bundle.metric.aggregate === "sum" ? "Höglandet" : "Höglandet (kommunmedel)";
+    minis[0].previousElementSibling.textContent = areaLabel("Höglandet", bundle.highland);
+    minis[1].previousElementSibling.textContent = areaLabel("Jönköpings län", bundle.county);
     minis[1].textContent = formatMaybe(bundle.county.latest?.value, bundle.metric);
     minis[2].textContent = formatMaybe(country?.latest?.value, bundle.metric);
 }
@@ -4808,6 +4831,10 @@ function drawMonthlyTrendChart(canvas, series, metricDef) {
     ctx.stroke();
 }
 
+function areaLabel(title, data) {
+    return data?.aggregation === "unweightedMean" ? `${title} (kommunmedel)` : title;
+}
+
 function comparisonRows(bundle) {
     const selected = currentMunicipality();
     const countyMunicipalities = countyMunicipalityIds
@@ -4820,8 +4847,8 @@ function comparisonRows(bundle) {
     return [
         rowFor(selected.name, selected.id, bundle.byId[selected.id], colors.selected),
         ...countyMunicipalities,
-        rowFor(bundle.metric.aggregate === "sum" ? "Höglandet" : "Höglandet (kommunmedel)", "highland", bundle.highland, colors.highland),
-        rowFor(bundle.county.id === "county" && bundle.metric.aggregate !== "sum" ? "Jönköpings län (kommunmedel)" : "Jönköpings län", "county", bundle.county, colors.county),
+        rowFor(areaLabel("Höglandet", bundle.highland), "highland", bundle.highland, colors.highland),
+        rowFor(areaLabel("Jönköpings län", bundle.county), "county", bundle.county, colors.county),
         rowFor("Riket", countryId, bundle.byId[countryId], colors.country)
     ];
 }

@@ -13,3 +13,10 @@ Behåll den statiska webbplatsen. Ändra beräkningar och felhantering i index.h
 Särskilda kontroller: olika år i en kvot, saknad senaste period med äldre värden, parallella kommun-/flik-/måttbyten, delvis API-avbrott, schemaändring och SCB:s trafikslag.
 
 Status: baseline 19 datatester, 11 underkända; webbläsare 25 kontroller, 5 underkända. Målrepot tomt vid start. Ingen produktionspublicering via GitHub Pages ingår i uppdraget.
+
+## Genomförande och slutgranskning
+
+- Steg 1–3 genomförda. Baseline utökades med gränsfall som underkändes före rättningarna.
+- Steg 4: oberoende läsgranskning av 1250bc3 identifierade sex ytterligare produktfel. Åtta kompletterande datatester samt fördröjt fordonsval/prognosavbrott i webbläsaren reproducerade felen. Samlad rättningspass verifierad med 38/38 datatester och 30/30 webbläsarkontroller.
+- Kvarstående avgränsningar: originalunderlag för manuella utdrag, full verifiering av verkliga SCB-värden vid källans anropsbegränsning, WMS-kartinnehåll, PDF-utskrift och full tillgänglighetsgranskning. Se ANDRINGAR.md och FORVALTNING.md.
+- Målrepot kontrolleras åter före publicering. Inga forcerade skrivningar används.

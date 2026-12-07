@@ -1,6 +1,6 @@
 # Rättningar den 7 december 2026
 
-Den ursprungliga sidans verifierade datatolkningsfel och navigeringsbuggar har rättats. Slutkontrollen före kodgranskning gav **30 av 30 datatester och 26 av 26 webbläsarkontroller godkända**.
+Den ursprungliga sidans verifierade datatolkningsfel och navigeringsbuggar har rättats. Efter oberoende kodgranskning och kompletterande rättningar gav slutkontrollen **38 av 38 datatester och 30 av 30 webbläsarkontroller godkända**.
 
 ## Genomförda rättningar
 
@@ -15,7 +15,20 @@ Den ursprungliga sidans verifierade datatolkningsfel och navigeringsbuggar har r
 - Hämtningsfel skiljs från saknade observationer, felresultat cachelagras inte och tidsgräns/pagination finns för årsserierna. Normal cache gäller i högst 15 minuter.
 - Snabba flikbyten uppdaterar inte längre paneler som användaren lämnat. Ett måttbyte under den första laddningen behåller rätt diagramrubrik. Mobilens breda tabeller rullar inom sidan; dokumentbredden är 390 px vid 390 px visning.
 - Budgetsimulatorn stoppar vid saknade basvärden, använder kommunens skattesats N00901 och listar de olika basperioderna. Schablonerna anges tydligt.
-- Reproducerbara tester, låsta testberoenden och GitHub Actions har lagts till. Själva webbplatsen behöver fortfarande ingen byggprocess.
+- Reproducerbara tester med oföränderliga källfixtures för sekretess/enhet, låsta testberoenden och GitHub Actions har lagts till. Själva webbplatsen behöver fortfarande ingen byggprocess.
+
+## Kompletteringar efter kodgranskning
+
+Sex ytterligare fynd reproducerades och rättades i en samlad rättningspass:
+
+1. Generisk heltalsformatering visar streck för null även i upphandlingstabeller.
+2. Ett helt saknat eller sekretessmarkerat senaste år deltar i täckningskontrollen; en äldre komplett summa återkommer inte som aktuell.
+3. Kommunmedel-etiketten följer den faktiskt utförda aggregeringen. Arbetsförmedlingens färdiga områdesuttag får rätt etikett, även i kartans och kortens jämförelser.
+4. Prognosfel hos HaV lagras inte som tomt lyckat utfall. Badplatserna finns kvar, prognosen markeras som ej tillgänglig och kan hämtas igen. Lyckade badvattenuttag har begränsad cachetid.
+5. Ett fordonsval under laddning behålls när SCB-svaret återges.
+6. SCB-svar läses efter kolumnnamn, begär uttryckligen antalsmåttet TK1001AC och avvisar ändrade fordonsklasser till daterad reservdata.
+
+De nya testen underkändes före rättningarna och godkändes därefter. Webbläsarsviten kontrollerar även samtliga sidfel, alla sex upphandlingskortens år och exakt förväntad sekretess-/enhetsvisning.
 
 ## Verifiering
 

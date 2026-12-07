@@ -56,8 +56,8 @@ test('2025 procurement environmental share uses the documented procurement denom
 
 test('procurement cards must not label 2025/2026 observations as 2024', () => {
   const d = loadDashboard();
-  const card = d.run('procurementCard("Upphandlingar","18","2025")');
-  assert.doesNotMatch(card, /Senaste år<\/span><strong>2024/);
+  const card = d.run('procurementCard("Upphandlingar","18","Jämförelse",2025)');
+  assert.match(card, /Mätår<\/span><strong>2025/);
 });
 
 test('procurement rows have unique municipality-year keys and valid non-null percentages', () => {
@@ -168,8 +168,8 @@ test('empty simulator data stops calculation instead of manufacturing zero finan
 
 test('vehicles select the latest two years from source metadata', async () => {
   const d=loadDashboard({fetch:async(url,options)=>({ok:true,json:async()=>options?.method==='POST'
-    ? {data:[{key:['0684','10','2026'],values:['123']}]}
-    : {variables:[{code:'Region',values:['0684']},{code:'Fordonsslag',values:['10']},{code:'ContentsCode',values:['TK1001AC']},{code:'Tid',values:['2024','2025','2026']}]}})});
+    ? {columns:[{code:'Region'},{code:'Fordonsslag'},{code:'Tid'},{code:'ContentsCode'}],data:[{key:['0684','10','2026'],values:['123']}]}
+    : {variables:[{code:'Region',values:['0684']},{code:'Fordonsslag',values:['10','20','21','22','30','40','50','60','70','71','72','80']},{code:'ContentsCode',values:['TK1001AC']},{code:'Tid',values:['2024','2025','2026']}]}})});
   const traffic=await d.run('loadVehicleTrafficData()');
   assert.equal(traffic.latestYear,'2026');
   assert.equal(traffic.previousYear,'2025');
@@ -193,4 +193,66 @@ test('procurement cards can use the latest available year for their own measure'
   const d=loadDashboard();
   assert.equal(d.run('procurementLatestRow("0684","kontrakteratVarde").year'),2024);
   assert.equal(d.run('procurementLatestRow("0684","upphandlingar").year'),2025);
+});
+
+test('procurement missing numeric cells render as missing, while measured zero stays zero', () => {
+  const d=loadDashboard();
+  assert.equal(d.run('formatInteger(null)'),'-');
+  assert.equal(d.run('formatInteger(undefined)'),'-');
+  assert.equal(d.run('formatInteger(0)'),'0');
+});
+
+test('an all-private newest year must not revive an older complete group total', () => {
+  const d=loadDashboard();
+  const result=d.run('aggregateGroup("g",["a","b"],{aggregate:"sum"},{a:{series:[{period:2024,value:6}],unavailable:{period:2025,status:"Privacy"}},b:{series:[{period:2024,value:6}],unavailable:{period:2025,status:"Privacy"}}})');
+  assert.equal(result.latest,null);
+  assert.equal(result.incomplete,true);
+});
+
+test('a supplied AF area rate is not labelled as an unweighted municipality mean', () => {
+  const d=loadDashboard();
+  assert.equal(d.run('comparisonRows(loadAfMonthlyBundle(afMonthlyMetric("AF_UNEMP_TOTAL","Arbetslöshet","Arbete","total"))).find(row=>row.id==="highland").title'),'Höglandet');
+});
+
+test('a failed bathing forecast request is marked unavailable and retried', async () => {
+  let calls=0;
+  const d=loadDashboard({console:{warn(){}},fetch:async()=>{
+    if(++calls===1) throw new Error('test outage');
+    return {ok:true,json:async()=>({forecasts:[{bathingWaterId:'a',waterForecasts:[]}]})};
+  }});
+  const first=await d.run('loadBathingForecasts()');
+  assert.ok(first.error);
+  assert.equal((await d.run('loadBathingForecasts()')).size,1);
+});
+
+test('expired bathing advisories are refreshed when the panel is reopened', async () => {
+  let calls=0;
+  const d=loadDashboard({fetch:async()=>{calls++;return {ok:true,json:async()=>({watersAndAdvisories:[]})}}});
+  await d.run('loadBathingWaters()');
+  d.run('bathingWaterFetchedAt=0');
+  await d.run('loadBathingWaters()');
+  assert.equal(calls,2);
+});
+
+test('SCB dimension order is read from response columns', async () => {
+  const d=loadDashboard({fetch:async(url,options)=>({ok:true,json:async()=>options?.method==='POST'
+    ? {columns:[{code:'Tid'},{code:'Fordonsslag'},{code:'Region'},{code:'ContentsCode'}],data:[{key:['2025','10','0684'],values:['123']}]}
+    : {variables:[{code:'Region',values:['0684']},{code:'Fordonsslag',values:['10','20','21','22','30','40','50','60','70','71','72','80']},{code:'ContentsCode',values:['TK1001AC']},{code:'Tid',values:['2024','2025']}]}})});
+  const row=await d.run('loadVehicleTrafficData()');
+  assert.equal(row.regions['0684']?.['2025']?.['10'],123);
+});
+
+test('a new unknown SCB vehicle class cannot silently disappear from totals', async () => {
+  const d=loadDashboard({fetch:async()=>({ok:true,json:async()=>({variables:[{code:'Region',values:['0684']},{code:'Fordonsslag',values:['10','90']},{code:'ContentsCode',values:['TK1001AC']},{code:'Tid',values:['2024','2025']}],data:[{key:['0684','10','2025'],values:['123']}]})})});
+  assert.equal((await d.run('loadVehicleTrafficData()')).fallback,true);
+});
+
+test('SCB requests the documented count measure instead of the first new measure', async () => {
+  let query;
+  const d=loadDashboard({fetch:async(url,options)=>({ok:true,json:async()=>{
+    if(options?.method==='POST') {query=JSON.parse(options.body).query;return {columns:[{code:'Region'},{code:'Fordonsslag'},{code:'Tid'},{code:'ContentsCode'}],data:[{key:['0684','10','2025'],values:['123']}]};}
+    return {variables:[{code:'Region',values:['0684']},{code:'Fordonsslag',values:['10','20','21','22','30','40','50','60','70','71','72','80']},{code:'ContentsCode',values:['NEW_MEASURE','TK1001AC']},{code:'Tid',values:['2024','2025']}]};
+  }})});
+  await d.run('loadVehicleTrafficData()');
+  assert.deepEqual(query.find(item=>item.code==='ContentsCode').selection.values,['TK1001AC']);
 });

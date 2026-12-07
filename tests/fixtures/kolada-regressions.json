@@ -1,0 +1,49 @@
+{
+  "retrievedAt": "2026-12-07T09:16:06.127Z",
+  "source": "https://api.kolada.se/v3/data/municipality/0684/kpi/N01986,N45703",
+  "expectedTurnoverKr": 481622,
+  "observations": [
+    {
+      "values": [
+        {
+          "gender": "K",
+          "count": 0,
+          "status": "Privacy",
+          "value": null,
+          "isdeleted": false
+        },
+        {
+          "gender": "M",
+          "count": 0,
+          "status": "Privacy",
+          "value": null,
+          "isdeleted": false
+        },
+        {
+          "gender": "T",
+          "count": 0,
+          "status": "Privacy",
+          "value": null,
+          "isdeleted": false
+        }
+      ],
+      "kpi": "N01986",
+      "period": 2025,
+      "municipality": "0684"
+    },
+    {
+      "values": [
+        {
+          "gender": "T",
+          "count": 1,
+          "status": "",
+          "value": 481.622416,
+          "isdeleted": false
+        }
+      ],
+      "kpi": "N45703",
+      "period": 2024,
+      "municipality": "0684"
+    }
+  ]
+}
