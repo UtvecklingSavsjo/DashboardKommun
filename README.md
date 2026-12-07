@@ -4,6 +4,39 @@ Kommundashboard med nyckeltal från Kolada, SCB/Trafikanalys och Havs- och vatte
 
 Projektet är vidareutvecklat från [socsavsjo/kommun](https://github.com/socsavsjo/kommun), ursprungsversion `72a005f37e61aeccebf5c53752c28fffc6a9a22f`. Denna version förvaltas i [UtvecklingSavsjo/DashboardKommun](https://github.com/UtvecklingSavsjo/DashboardKommun).
 
+**Webbplats:** [Öppna kommundashboarden](https://utvecklingsavsjo.github.io/DashboardKommun/).
+
+## Övertagande och fortsatt skötsel
+
+Jag har gått igenom webbplatsen, rättat fel och beskrivit vad som behövs för att hålla den aktuell.
+
+### Det vi har gjort
+
+- Samlat och sparat materialet för fortsatt arbete.
+- Kontrollerat siffror, beräkningar och källor.
+- Rättat felaktiga belopp, årtal och jämförelser.
+- Rättat problem med mobilvisning och laddning.
+- Lagt in automatiska kontroller vid ändringar.
+- Publicerat sidan och dokumenterat fortsatt skötsel.
+
+### När behöver vi gå in och uppdatera?
+
+Kalendern nedan är ett förslag till manuella avstämningar. Lägesuppgiften under "Nu" gäller den 7 december 2026.
+
+| När | Vad vi gör |
+| --- | --- |
+| **Nu** | Uppdaterar arbetslöshetssiffrorna, som fortfarande går till augusti 2026. |
+| **Den 20:e varje månad** | Lägger in den senaste publicerade arbetslöshetsstatistiken. Kontrollerar samtidigt att sidan fungerar och visar rimliga årtal. |
+| **Vid samma månadsavstämning** | Ser om nya årsuppgifter för upphandling, företagsklimatranking eller fordon har kommit. Uppdaterar när en ny utgåva finns. |
+| **Januari, april, juli och oktober** | Jämför några siffror på sidan med originalkällorna. Kontrollerar att måtten fortfarande betyder samma sak. |
+| **En gång om året, förslagsvis i januari** | Går igenom simulatorernas kostnader och antaganden tillsammans med ekonomi/HR. |
+| **När sidan visar fel eller reservuppgifter** | Undersöker orsaken. Tillfälliga avbrott kan gå över; återkommande fel behöver åtgärdas. |
+| **Varje gång vi ändrar sidan** | Kör kontrollerna och tittar igenom resultatet före publicering. |
+
+### Det som sköter sig självt
+
+Sidan hämtar redan många uppgifter automatiskt och fungerar utan att vår dator är igång. Arbetslöshet, upphandling och ranking behöver fortfarande uppdateras manuellt.
+
 ## Starta lokalt
 
 Kör från projektmappen:
